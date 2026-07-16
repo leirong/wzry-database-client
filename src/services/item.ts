@@ -1,3 +1,4 @@
+import { API_BASE } from '@/constants';
 import { request } from '@umijs/max';
 
 export async function queryItems(
@@ -5,7 +6,7 @@ export async function queryItems(
   options?: { [key: string]: any },
 ) {
   return request<{ code: number; data: API.Item[] }>(
-    'https://wzry-database-server.onrender.com/items',
+    `${API_BASE}/items.json`,
     {
       method: 'GET',
       params: {

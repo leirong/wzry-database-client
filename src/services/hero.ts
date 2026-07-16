@@ -1,3 +1,4 @@
+import { API_BASE } from '@/constants';
 import { request } from '@umijs/max';
 
 export async function queryHeros(
@@ -5,7 +6,7 @@ export async function queryHeros(
   options?: { [key: string]: any },
 ) {
   return request<{ code: number; data: API.Hero[] }>(
-    'https://wzry-database-server.onrender.com/heros',
+    `${API_BASE}/heros.json`,
     {
       method: 'GET',
       params: {
