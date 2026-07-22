@@ -6,6 +6,7 @@ import { FC, useState } from 'react';
 import styles from './index.less';
 const RadioGroup = Radio.Group;
 
+/** 装备卡片的响应式栅格列宽(屏幕由小到大,每行卡片数递增),配合 antd 24 栅格 Row/Col。 */
 const ColProps = {
   xs: 12,
   sm: 8,
@@ -14,13 +15,24 @@ const ColProps = {
   xl: 3,
 };
 
+/** 装备库页:按类型筛选,网格展示装备图标,悬浮时用 Tooltip 显示装备详情。 */
 const Item: FC = () => {
   const { items, loading } = useModel('items');
-  const [itemType, setItemType] = useState(0);
+  const [itemType, setItemType] = useState(0); // 当前类型筛选,0 表示"全部"(见 itemTypes)
+  /**
+   * 切换装备类型筛选。
+   * @param e - Radio.Group 的变更事件,`e.target.value` 为选中的 item_type。
+   */
   const onChange = (e: any) => {
     setItemType(e.target.value);
   };
+  /**
+   * 渲染装备悬浮详情卡片:左侧图标与描述,右侧名称与价格。
+   * @param item - 要展示的装备。
+   * @returns 供 Tooltip 的 title 使用的 JSX 节点。
+   */
   const renderTitle = (item: API.Item) => {
+    // 描述可能拆成 des1/des2… 多条,动态收集所有以 des 开头的字段一并渲染
     const descs = Object.keys(item).filter((key) => key.startsWith('des'));
     return (
       <div style={{ display: 'flex', padding: 10 }}>

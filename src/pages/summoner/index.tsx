@@ -4,18 +4,19 @@ import { Col, Row } from 'antd';
 import { FC, useEffect, useState } from 'react';
 import styles from './index.less';
 
+/** 召唤师技能卡片的响应式栅格列宽,配合 antd 24 栅格 Row/Col。 */
 const ColProps = {
   xs: 12,
-  // sm: 8,
   md: 8,
   lg: 6,
-  // xl: 3
 };
 
+/** 召唤师技能页:左侧网格罗列全部技能,点击后右侧展示其大图与详情,进入时默认选中第一个。 */
 const Summoner: FC = () => {
   const { summoners, loading } = useModel('summoners');
   const [summonerItem, setSummonerItem] = useState<API.Summoner | undefined>();
 
+  // 数据到达后默认选中第一个技能,避免右侧详情区初始为空
   useEffect(() => {
     if (!summoners.length) {
       return;
@@ -23,6 +24,10 @@ const Summoner: FC = () => {
     setSummonerItem(summoners[0]);
   }, [summoners]);
 
+  /**
+   * 选中某个召唤师技能,右侧详情随之切换。
+   * @param summonerObj - 被点击的技能。
+   */
   const onClick = (summonerObj: API.Summoner) => {
     setSummonerItem(summonerObj);
   };

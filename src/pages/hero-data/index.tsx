@@ -4,6 +4,10 @@ import type { TableProps } from 'antd';
 import { Select, Table } from 'antd';
 import { FC, useEffect } from 'react';
 
+/**
+ * 英雄数据榜单的表格列定义:排名、英雄、出场次数、出场率、被禁率、胜率。
+ * 各比率列把 0–1 的原始值转成保留一位小数的百分比展示,并支持按原始数值排序。
+ */
 const columns: TableProps<API.HeroData>['columns'] = [
   {
     title: '排名',
@@ -39,6 +43,7 @@ const columns: TableProps<API.HeroData>['columns'] = [
     dataIndex: 'pick_rate',
     key: 'pick_rate',
     render: (_, item) => (
+      // ×1000 取整再 /10:把 0–1 的比率转成保留一位小数的百分比数值(如 0.1234 → 12.3)
       <span>
         {parseInt(item.bp_statistics_info.pick_rate * 1000 + '') / 10}%
       </span>
@@ -69,6 +74,7 @@ const columns: TableProps<API.HeroData>['columns'] = [
   },
 ];
 
+/** 英雄数据页:选定赛事后,以可排序表格展示该赛事各英雄的出场率、被禁率、胜率等榜单数据。 */
 const HeroData: FC = () => {
   const { leagues } = useModel('leagues');
   const options = leagues.map((item) => ({
@@ -77,9 +83,10 @@ const HeroData: FC = () => {
   }));
 
   const { heroData, loading, leagueId, setLeagueId } = useModel('hero-data');
+  // 赛事列表就绪且尚未选择时,默认选中第一个赛事以触发首次取数
   useEffect(() => {
     if (leagueId || !options.length) return;
-    setLeagueId(options[0].value); // 默认选中第一个
+    setLeagueId(options[0].value);
   }, [leagueId, options]);
   return (
     <PageContainer ghost loading={loading}>
