@@ -22,7 +22,7 @@ declare namespace API {
   }
   /** 一件装备的信息,用于装备列表与悬浮详情。 */
   interface Item {
-    /** 装备编号,用于拼官方 CDN 图片地址 `itemimg/{item_id}.jpg`。 */
+    /** 装备编号,用于拼官方 CDN 图片地址 `itemimg/{item_id}.png`。 */
     item_id: number;
     /** 装备名称。 */
     item_name: string;

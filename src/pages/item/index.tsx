@@ -38,7 +38,7 @@ const Item: FC = () => {
       <div style={{ display: 'flex', padding: 10 }}>
         <div style={{ marginRight: 10, width: 150 }}>
           <img
-            src={`https://game.gtimg.cn/images/yxzj/img201606/itemimg/${item.item_id}.jpg`}
+            src={`https://game.gtimg.cn/images/yxzj/img201606/itemimg/${item.item_id}.png`}
           />
           {descs.map((desc, i) => (
             <div
@@ -81,7 +81,7 @@ const Item: FC = () => {
                 overlayInnerStyle={{ width: 300 }}
               >
                 <img
-                  src={`https://game.gtimg.cn/images/yxzj/img201606/itemimg/${item.item_id}.jpg`}
+                  src={`https://game.gtimg.cn/images/yxzj/img201606/itemimg/${item.item_id}.png`}
                 />
                 <p>{item.item_name}</p>
               </Tooltip>
