@@ -46,7 +46,7 @@ const Summoner: FC = () => {
               }
             >
               <img
-                src={`https://game.gtimg.cn/images/yxzj/img201606/summonero/${item.summoner_id}.jpg`}
+                src={`https://game.gtimg.cn/images/yxzj/img201606/summonero/${item.summoner_id}.png`}
                 alt={item.summoner_name}
                 onClick={() => onClick(item)}
               />
@@ -56,7 +56,7 @@ const Summoner: FC = () => {
         </Row>
         <div className={styles.summoner_right}>
           <img
-            src={`https://game.gtimg.cn/images/yxzj/img201606/summonero/${summonerItem?.summoner_id}-big.jpg`}
+            src={`https://game.gtimg.cn/images/yxzj/img201606/summonero/${summonerItem?.summoner_id}-big.png`}
           />
           <h4>{summonerItem?.summoner_name}</h4>
           <p>{summonerItem?.summoner_rank}</p>

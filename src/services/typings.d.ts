@@ -37,7 +37,7 @@ declare namespace API {
   }
   /** 一个召唤师技能的信息。 */
   interface Summoner {
-    /** 召唤师技能编号,用于拼图片地址 `summonero/{summoner_id}.jpg`(大图后缀 `-big`)。 */
+    /** 召唤师技能编号,用于拼图片地址 `summonero/{summoner_id}.png`(大图后缀 `-big`)。 */
     summoner_id: number;
     /** 技能名称。 */
     summoner_name: string;
