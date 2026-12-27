@@ -17,7 +17,6 @@ import {
   Empty,
   Input,
   Radio,
-  Segmented,
   Space,
   Table,
   Tag,
@@ -156,7 +155,7 @@ const HeroPowerPage: FC = () => {
       title: '国十门槛（国服最强）',
       dataIndex: 'top10_score',
       key: 'top10_score',
-      width: 170,
+      width: 210,
       defaultSortOrder: 'descend',
       sorter: (a, b) => a.top10_score - b.top10_score,
       render: (val: number) => (
@@ -260,18 +259,20 @@ const HeroPowerPage: FC = () => {
     <PageContainer ghost>
       <Card className={styles.filterCard}>
         <div className={styles.toolbar}>
-          <Space size={12} wrap>
-            <Segmented
+          <Space size={16} wrap>
+            <Radio.Group
               value={areaId}
-              options={heroPowerAreas.map((item) => ({
-                label: item.label,
-                value: item.key,
-              }))}
-              onChange={(val) => {
-                setAreaId(val as API.HeroPowerAreaId);
+              onChange={(e) => {
+                setAreaId(e.target.value as API.HeroPowerAreaId);
                 setPagination((prev) => ({ ...prev, current: 1 }));
               }}
-            />
+            >
+              {heroPowerAreas.map((item) => (
+                <Radio value={item.key} key={item.key}>
+                  {item.label}
+                </Radio>
+              ))}
+            </Radio.Group>
             <Input.Search
               allowClear
               placeholder="搜索英雄名称或称号"
@@ -334,11 +335,12 @@ const HeroPowerPage: FC = () => {
 
       <Card bodyStyle={{ padding: 0 }}>
         <Table
+          className={styles.powerTable}
           columns={columns}
           dataSource={filteredData}
           loading={loading}
           rowKey="hero_id"
-          scroll={{ x: 860 }}
+          scroll={{ x: 960 }}
           pagination={{
             current: pagination.current,
             pageSize: pagination.pageSize,
