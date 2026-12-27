@@ -56,7 +56,7 @@ const Summoner: FC = () => {
         </Row>
         <div className={styles.summoner_right}>
           <img
-            src={`https://game.gtimg.cn/images/yxzj/img201606/summonero/${summonerItem?.summoner_id}-big.png`}
+            src={`https://game.gtimg.cn/images/yxzj/img201606/summoner/${summonerItem?.summoner_id}-big.jpg`}
           />
           <h4>{summonerItem?.summoner_name}</h4>
           <p>{summonerItem?.summoner_rank}</p>
