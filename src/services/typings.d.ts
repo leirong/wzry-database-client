@@ -22,7 +22,7 @@ declare namespace API {
   }
   /** 一件装备的信息,用于装备列表与悬浮详情。 */
   interface Item {
-    /** 装备编号,用于拼官方 CDN 图片地址 `itemimg/{item_id}.png`。 */
+    /** 装备编号,用于拼官方 CDN 图片地址 `itemimgo/{item_id}.png`。 */
     item_id: number;
     /** 装备名称。 */
     item_name: string;
@@ -34,6 +34,25 @@ declare namespace API {
     total_price: number;
     /** 装备描述,内容为 HTML 片段,展示时经 `dangerouslySetInnerHTML` 直接渲染。 */
     des1: string;
+    /** 装备被动或主动效果描述,内容为 HTML 片段,可选。 */
+    des2?: string;
+  }
+  /** 一件边境突围模式道具的信息(保留官方 JSON 原始字段名),用于边境突围模式道具列表与悬浮详情。 */
+  interface BjtwItem {
+    /** 道具编号(字符串形式),用于拼官方 CDN 图片地址 `itemimgo/{itemidzbid_4a}.png`。 */
+    itemidzbid_4a: string;
+    /** 道具名称。 */
+    itemnamezwm_cd: string;
+    /** 道具类型(字符串形式),取值对应 `bjtwItemTypes` 的 key(1 装备、2 道具、3 额外技能),用于按类型筛选。 */
+    itemtypezbfl_30: string;
+    /** 道具等级(如"4级"、"2级"),对应官网悬浮详情里的"等级"字段。 */
+    itemlvzbdj_96: string;
+    /** 道具基础属性或描述,可能含 `<br>` 等 HTML 标签,展示时经 `dangerouslySetInnerHTML` 直接渲染。 */
+    des1zbsx_a6: string;
+    /** 道具被动或附加效果描述,可能为空字符串。 */
+    des2fszx_cc: string;
+    /** 腾讯资料库冗余空字段,部分条目存在。 */
+    zbid_7c?: string;
   }
   /** 一个召唤师技能的信息。 */
   interface Summoner {
