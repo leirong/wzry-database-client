@@ -144,4 +144,48 @@ declare namespace API {
     /** BP 统计。 */
     bp_statistics_info: BpStatisticsInfo;
   }
+  /** 王者营地四大区服编号:1=QQ安卓、2=QQ iOS、3=微信安卓、4=微信 iOS。 */
+  type HeroPowerAreaId = '1' | '2' | '3' | '4';
+  /** 国服榜单中的单名上榜玩家信息(由王者营地荣耀榜同步并归一化)。 */
+  interface HeroPowerPlayer {
+    /** 榜单名次(1 表示国一)。 */
+    rank_no: number;
+    /** 玩家角色编号。 */
+    role_id: string;
+    /** 玩家游戏昵称。 */
+    role_name: string;
+    /** 玩家头像地址。 */
+    role_icon: string;
+    /** 玩家当前段位名称,如"传奇王者"、"荣耀王者"。 */
+    role_job_name: string;
+    /** 荣耀战力分数。 */
+    rank_value: number;
+    /** 排名变动(正数上升、负数下降、0 不变),可选。 */
+    rank_change?: number;
+    /** 战力分变动,可选。 */
+    rank_val_change?: number;
+    /** 所在区服编号,可选。 */
+    server_id?: number;
+    /** 是否隐藏资料,可选。 */
+    is_hide?: boolean;
+  }
+  /** 单个英雄在指定大区的国服战力汇总及前十玩家明细。 */
+  interface HeroPower {
+    /** 英雄编号,对应 `Hero.ename`,也用于拼官方 CDN 头像地址。 */
+    hero_id: number;
+    /** 英雄中文名。 */
+    hero_name: string;
+    /** 国一战力分(第 1 名分数)。 */
+    top1_score: number;
+    /** 国服最强(国十)门槛分(第 10 名分数)。 */
+    top10_score: number;
+    /** 国服百强门槛分(第 100 名分数)。 */
+    top100_score: number;
+    /** 国一玩家信息,可选。 */
+    top1_player?: HeroPowerPlayer;
+    /** 国服最强前 10 名玩家明细列表。 */
+    top10_list: HeroPowerPlayer[];
+    /** 该英雄榜单更新时间(Unix 秒级时间戳字符串或格式化时间),可选。 */
+    update_time?: string;
+  }
 }

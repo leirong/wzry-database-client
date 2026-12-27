@@ -20,7 +20,7 @@ export default defineConfig({
   metas: [
     {
       name: 'google-site-verification',
-      content :'RTCnrKT7eKSyInqZDEucuctL4q06-zNoX0xBTkMLhOk'
+      content: 'RTCnrKT7eKSyInqZDEucuctL4q06-zNoX0xBTkMLhOk',
     },
     {
       name: 'keywords',
@@ -77,6 +77,11 @@ export default defineConfig({
       name: '英雄数据',
       path: '/hero-data',
       component: './hero-data',
+    },
+    {
+      name: '国服战力榜',
+      path: '/hero-power',
+      component: './hero-power',
     },
     {
       path: '*',
