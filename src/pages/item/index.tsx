@@ -70,7 +70,10 @@ const Item: FC = () => {
     return (
       <div style={{ display: 'flex', padding: 10 }}>
         <div style={{ marginRight: 10, width: 150 }}>
-          <img src={getItemImgUrl(itemId)} />
+          <img
+            src={getItemImgUrl(itemId)}
+            style={{ width: 74, height: 74, borderRadius: '50%' }}
+          />
           {descs.map((desc, i) => (
             <div
               key={i}
@@ -101,16 +104,11 @@ const Item: FC = () => {
     <PageContainer ghost loading={loading}>
       <Card className={styles.card}>
         <div className={styles.modeRow}>
-          <RadioGroup
-            onChange={onModeChange}
-            value={itemMode}
-            optionType="button"
-            buttonStyle="solid"
-          >
+          <RadioGroup onChange={onModeChange} value={itemMode}>
             {itemModes.map(({ key, value }) => (
-              <Radio.Button value={key} key={key}>
+              <Radio value={key} key={key}>
                 {value}
-              </Radio.Button>
+              </Radio>
             ))}
           </RadioGroup>
         </div>
