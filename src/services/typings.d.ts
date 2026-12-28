@@ -169,7 +169,7 @@ declare namespace API {
     /** 是否隐藏资料,可选。 */
     is_hide?: boolean;
   }
-  /** 单个英雄在指定大区的国服战力汇总及前十玩家明细。 */
+  /** 单个英雄在指定大区的国服战力汇总(前 100 明细按需从 `hero-power/{area_id}/{hero_id}.json` 拉取)。 */
   interface HeroPower {
     /** 英雄编号,对应 `Hero.ename`,也用于拼官方 CDN 头像地址。 */
     hero_id: number;
@@ -183,8 +183,10 @@ declare namespace API {
     top100_score: number;
     /** 国一玩家信息,可选。 */
     top1_player?: HeroPowerPlayer;
-    /** 国服最强前 10 名玩家明细列表。 */
-    top10_list: HeroPowerPlayer[];
+    /** 兼容内联静态数据的国服前 100 名玩家明细列表,可选。 */
+    top100_list?: HeroPowerPlayer[];
+    /** 兼容旧版静态数据的国服前 10 名玩家明细列表,可选。 */
+    top10_list?: HeroPowerPlayer[];
     /** 该英雄榜单更新时间(Unix 秒级时间戳字符串或格式化时间),可选。 */
     update_time?: string;
   }

@@ -8,11 +8,24 @@ export interface HeroPowerResponse {
   data: API.HeroPower[];
 }
 
+export interface HeroPowerDetailResponse {
+  code: number;
+  area_id?: API.HeroPowerAreaId;
+  hero_id?: number;
+  hero_name?: string;
+  top1_score?: number;
+  top10_score?: number;
+  top100_score?: number;
+  top1_player?: API.HeroPowerPlayer;
+  update_time?: string;
+  data: API.HeroPowerPlayer[];
+}
+
 /**
- * 拉取指定大区的全英雄国服战力排行榜静态 JSON。
+ * 拉取指定大区的全英雄国服战力汇总静态 JSON。
  * @param params - 查询条件;`area_id` 为大区编号(1~4),直接拼进静态 JSON 文件路径。
  * @param options - 透传给底层 request 的额外配置,可选。
- * @returns 响应体,`data` 为该大区的英雄国服战力数组。
+ * @returns 响应体,`data` 为该大区的英雄国服战力汇总数组。
  */
 export async function queryHeroPower(
   params: { area_id: API.HeroPowerAreaId },
@@ -20,6 +33,26 @@ export async function queryHeroPower(
 ) {
   return request<HeroPowerResponse>(
     `${API_BASE}/hero-power/${params.area_id}.json`,
+    {
+      method: 'GET',
+      skipErrorHandler: true,
+      ...(options || {}),
+    },
+  );
+}
+
+/**
+ * 按需拉取指定大区、指定英雄的国服前 100 玩家明细静态 JSON。
+ * @param params - 查询条件;`area_id` 为大区编号(1~4),`hero_id` 为英雄编号。
+ * @param options - 透传给底层 request 的额外配置,可选。
+ * @returns 响应体,`data` 为该英雄的国服前 100 名玩家数组。
+ */
+export async function queryHeroPowerDetail(
+  params: { area_id: API.HeroPowerAreaId; hero_id: number },
+  options?: { [key: string]: any },
+) {
+  return request<HeroPowerDetailResponse>(
+    `${API_BASE}/hero-power/${params.area_id}/${params.hero_id}.json`,
     {
       method: 'GET',
       skipErrorHandler: true,

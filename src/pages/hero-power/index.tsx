@@ -1,5 +1,6 @@
 import { heroTypes } from '@/constants/hero';
 import { heroPowerAreas } from '@/constants/hero-power';
+import { queryHeroPowerDetail } from '@/services/hero-power';
 import {
   CrownOutlined,
   ReloadOutlined,
@@ -22,7 +23,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { FC, useMemo, useState } from 'react';
+import { FC, useCallback, useMemo, useRef, useState } from 'react';
 import styles from './index.less';
 
 const { Text } = Typography;
@@ -62,9 +63,13 @@ const renderRankBadge = (rank: number) => {
   return <span className={styles.rankNormal}>{rank}</span>;
 };
 
+/** 读取汇总记录中可能存在的旧版内联榜单,作为单英雄明细文件尚未生成时的兜底。 */
+const getLegacyRankList = (record?: API.HeroPower | null) =>
+  record?.top100_list || record?.top10_list || [];
+
 const heroTypeLabelMap = new Map(heroTypes.map((t) => [t.key, t.value]));
 
-/** 国服战力榜页:按四大区服展示全英雄国服分数排行,支持职业筛选、搜索与查看单英雄国服前十玩家明细。 */
+/** 国服战力榜页:按四大区服展示全英雄国服分数排行,支持职业筛选、搜索与按需查看单英雄国服前 100 玩家明细。 */
 const HeroPowerPage: FC = () => {
   const { heros } = useModel('heros');
   const { areaId, setAreaId, heroPowers, updateTime, loading, error, reload } =
@@ -73,7 +78,81 @@ const HeroPowerPage: FC = () => {
   const [heroType, setHeroType] = useState<number>(0);
   const [keyword, setKeyword] = useState<string>('');
   const [activeHero, setActiveHero] = useState<API.HeroPower | null>(null);
+  const [detailList, setDetailList] = useState<API.HeroPowerPlayer[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 50 });
+
+  const detailCacheRef = useRef<Record<string, API.HeroPowerPlayer[]>>({});
+  const detailRequestIdRef = useRef(0);
+
+  /** 按需拉取并缓存指定英雄的国服前 100 明细,若静态明细尚未生成则回退旧版内联数据。 */
+  const loadHeroDetail = useCallback(
+    async (record: API.HeroPower, force = false) => {
+      const currentReqId = ++detailRequestIdRef.current;
+      const cacheKey = `${areaId}-${record.hero_id}`;
+
+      if (!force && detailCacheRef.current[cacheKey]) {
+        setDetailList(detailCacheRef.current[cacheKey]);
+        setDetailError(null);
+        setDetailLoading(false);
+        return;
+      }
+
+      setDetailLoading(true);
+      setDetailError(null);
+      setDetailList([]);
+
+      try {
+        const res = await queryHeroPowerDetail({
+          area_id: areaId,
+          hero_id: record.hero_id,
+        });
+        if (currentReqId !== detailRequestIdRef.current) return;
+
+        const list = Array.isArray(res?.data) ? res.data : [];
+        detailCacheRef.current[cacheKey] = list;
+        setDetailList(list);
+      } catch {
+        if (currentReqId !== detailRequestIdRef.current) return;
+
+        const fallback = getLegacyRankList(record);
+        if (fallback.length) {
+          setDetailList(fallback);
+        } else {
+          setDetailError(
+            '暂未获取到该英雄的国服前 100 明细数据，请确认服务端仓库已同步生成对应静态 JSON。',
+          );
+        }
+      } finally {
+        if (currentReqId === detailRequestIdRef.current) {
+          setDetailLoading(false);
+        }
+      }
+    },
+    [areaId],
+  );
+
+  const handleOpenDetail = useCallback(
+    (record: API.HeroPower) => {
+      setActiveHero(record);
+      loadHeroDetail(record);
+    },
+    [loadHeroDetail],
+  );
+
+  const handleCloseDetail = useCallback(() => {
+    detailRequestIdRef.current += 1;
+    setActiveHero(null);
+    setDetailList([]);
+    setDetailError(null);
+    setDetailLoading(false);
+  }, []);
+
+  const handleReload = useCallback(() => {
+    detailCacheRef.current = {};
+    reload();
+  }, [reload]);
 
   /** 建立 ename → Hero 索引,便于补全职业与称号信息。 */
   const heroMap = useMemo(() => {
@@ -184,7 +263,7 @@ const HeroPowerPage: FC = () => {
       title: '当前国一玩家',
       key: 'top1_player',
       render: (_, record) => {
-        const player = record.top1_player || record.top10_list?.[0];
+        const player = record.top1_player || getLegacyRankList(record)[0];
         if (!player) return <Text type="secondary">-</Text>;
         return (
           <Space size={8}>
@@ -200,7 +279,7 @@ const HeroPowerPage: FC = () => {
       },
     },
     {
-      title: '国服前十',
+      title: '国服前100',
       key: 'action',
       width: 110,
       align: 'center',
@@ -208,10 +287,10 @@ const HeroPowerPage: FC = () => {
         <Button
           type="link"
           size="small"
-          disabled={!record.top10_list?.length}
-          onClick={() => setActiveHero(record)}
+          disabled={record.top1_score <= 0 && !getLegacyRankList(record).length}
+          onClick={() => handleOpenDetail(record)}
         >
-          查看前十
+          查看前100
         </Button>
       ),
     },
@@ -222,7 +301,7 @@ const HeroPowerPage: FC = () => {
       title: '名次',
       dataIndex: 'rank_no',
       key: 'rank_no',
-      width: 64,
+      width: 72,
       align: 'center',
       render: (rank: number) => renderRankBadge(rank),
     },
@@ -263,6 +342,7 @@ const HeroPowerPage: FC = () => {
             <Radio.Group
               value={areaId}
               onChange={(e) => {
+                handleCloseDetail();
                 setAreaId(e.target.value as API.HeroPowerAreaId);
                 setPagination((prev) => ({ ...prev, current: 1 }));
               }}
@@ -294,7 +374,7 @@ const HeroPowerPage: FC = () => {
               size="small"
               icon={<ReloadOutlined />}
               loading={loading}
-              onClick={reload}
+              onClick={handleReload}
             >
               刷新
             </Button>
@@ -363,8 +443,8 @@ const HeroPowerPage: FC = () => {
 
       <Drawer
         open={Boolean(activeHero)}
-        onClose={() => setActiveHero(null)}
-        width={480}
+        onClose={handleCloseDetail}
+        width={520}
         title={
           activeHero ? (
             <Space size={10}>
@@ -374,7 +454,7 @@ const HeroPowerPage: FC = () => {
                 className={styles.drawerAvatar}
               />
               <span>
-                {activeHero.hero_name} · 国服最强前十（{currentAreaLabel}）
+                {activeHero.hero_name} · 国服前100（{currentAreaLabel}）
               </span>
             </Space>
           ) : null
@@ -417,12 +497,36 @@ const HeroPowerPage: FC = () => {
                 </div>
               </div>
             </div>
+            {detailError ? (
+              <Alert
+                type="warning"
+                showIcon
+                message="国服前 100 明细加载失败"
+                description={detailError}
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => loadHeroDetail(activeHero, true)}
+                  >
+                    重试
+                  </Button>
+                }
+                className={styles.errorAlert}
+              />
+            ) : null}
             <Table
+              key={`${areaId}-${activeHero.hero_id}`}
               size="small"
+              loading={detailLoading}
               columns={playerColumns}
-              dataSource={activeHero.top10_list || []}
+              dataSource={detailList}
               rowKey={(item) => `${item.rank_no}-${item.role_id}`}
-              pagination={false}
+              pagination={{
+                defaultPageSize: 20,
+                showSizeChanger: true,
+                pageSizeOptions: [20, 50, 100],
+                showTotal: (total) => `共 ${total} 名`,
+              }}
             />
           </>
         ) : null}
