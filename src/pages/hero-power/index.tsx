@@ -1,6 +1,5 @@
-import { heroTypes } from '@/constants/hero';
-import { heroPowerAreas } from '@/constants/hero-power';
-import { queryHeroPowerDetail } from '@/services/hero-power';
+import { heroPowerAreas, heroTypes, IMG_BASE } from '@/constants';
+import { queryHeroPowerDetail } from '@/services/api';
 import {
   CrownOutlined,
   ReloadOutlined,
@@ -23,154 +22,159 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { FC, useCallback, useMemo, useRef, useState } from 'react';
+import { FC, useMemo, useRef, useState } from 'react';
 import styles from './index.less';
 
 const { Text } = Typography;
+const heroAvatar = (id: number) => `${IMG_BASE}/heroimg/${id}/${id}.jpg`;
+const heroTypeMap = new Map(heroTypes.map((t) => [t.key, t.value]));
 
-/** 拼装英雄头像官方 CDN 地址。 */
-const getHeroAvatarUrl = (heroId: number) =>
-  `https://game.gtimg.cn/images/yxzj/img201606/heroimg/${heroId}/${heroId}.jpg`;
-
-/** 格式化更新时间:兼容 10 位秒级时间戳字符串与已格式化的时间文本。 */
-const formatUpdateTime = (raw?: string) => {
-  if (!raw) return '';
-  if (/^\d{10}$/.test(raw)) {
-    const date = new Date(Number(raw) * 1000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-      date.getDate(),
-    )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  }
-  return raw;
+const formatTime = (raw?: string) => {
+  if (!raw || !/^\d{10}$/.test(raw)) return raw || '';
+  const d = new Date(Number(raw) * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(
+    d.getHours(),
+  )}:${p(d.getMinutes())}`;
 };
 
-/** 将战力分格式化为千分位文本;无有效分值时显示占位符。 */
-const formatScore = (score?: number | string) => {
-  const num = Number(score);
-  if (!num || num <= 0) return '-';
-  return num.toLocaleString('zh-CN');
+const formatScore = (score?: number | string) =>
+  Number(score) > 0 ? Number(score).toLocaleString('zh-CN') : '-';
+
+const renderRank = (rank?: number | string) => {
+  const n = Number(rank) || 0;
+  return n > 0 && n <= 3 ? (
+    <span className={`${styles.rankBadge} ${styles[`rankTop${n}`]}`}>{n}</span>
+  ) : (
+    <span className={styles.rankNormal}>{n || '-'}</span>
+  );
 };
 
-/** 排名徽章:前 3 名分别使用金/银/铜配色高亮。 */
-const renderRankBadge = (rank?: number | string) => {
-  const num = Number(rank) || 0;
-  if (num > 0 && num <= 3) {
-    return (
-      <span className={`${styles.rankBadge} ${styles[`rankTop${num}`]}`}>
-        {num}
-      </span>
-    );
-  }
-  return <span className={styles.rankNormal}>{num || '-'}</span>;
+const scoreCol = (
+  title: string,
+  key: 'top10_score' | 'top1_score' | 'top100_score',
+  width: number,
+  cls?: string,
+  defaultSortOrder?: 'descend',
+) => ({
+  title,
+  dataIndex: key,
+  key,
+  width,
+  defaultSortOrder,
+  sorter: (a: API.HeroPower, b: API.HeroPower) => a[key] - b[key],
+  render: (val: number) => <span className={cls}>{formatScore(val)}</span>,
+});
+
+const playerColumns: TableProps<API.HeroPowerPlayer>['columns'] = [
+  {
+    title: '名次',
+    dataIndex: 'rankNo',
+    key: 'rankNo',
+    width: 72,
+    align: 'center',
+    render: renderRank,
+  },
+  {
+    title: '玩家',
+    key: 'player',
+    render: (_, p) => (
+      <Space size={10}>
+        <Avatar src={p.roleIcon} size={32} />
+        <div>
+          <div className={styles.playerName}>{p.roleName}</div>
+          {p.roleJobName && (
+            <Text type="secondary" className={styles.heroSub}>
+              {p.roleJobName}
+            </Text>
+          )}
+        </div>
+      </Space>
+    ),
+  },
+  {
+    title: '荣耀战力',
+    dataIndex: 'rankValue',
+    key: 'rankValue',
+    width: 110,
+    align: 'right',
+    render: (val: number | string) => (
+      <span className={styles.scorePrimary}>{formatScore(val)}</span>
+    ),
+  },
+];
+
+const EMPTY_DETAIL = {
+  list: [] as API.HeroPowerPlayer[],
+  loading: false,
+  error: null as string | null,
 };
 
-const heroTypeLabelMap = new Map(heroTypes.map((t) => [t.key, t.value]));
-
-/** 国服战力榜页:按四大区服展示全英雄国服分数排行,支持职业筛选、搜索与按需查看单英雄国服前 100 玩家明细。 */
 const HeroPowerPage: FC = () => {
-  const { heros } = useModel('heros');
+  const { heros } = useModel('store', (m) => m.heros);
   const { areaId, setAreaId, heroPowers, updateTime, loading, error, reload } =
-    useModel('hero-power');
-
-  const [heroType, setHeroType] = useState<number>(0);
-  const [keyword, setKeyword] = useState<string>('');
+    useModel('store', (m) => m.heroPower);
+  const [heroType, setHeroType] = useState(0);
+  const [keyword, setKeyword] = useState('');
   const [activeHero, setActiveHero] = useState<API.HeroPower | null>(null);
-  const [detailList, setDetailList] = useState<API.HeroPowerPlayer[]>([]);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detail, setDetail] = useState(EMPTY_DETAIL);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 50 });
 
   const detailCacheRef = useRef<Record<string, API.HeroPowerPlayer[]>>({});
-  const detailRequestIdRef = useRef(0);
+  const detailReqIdRef = useRef(0);
+  const resetPage = () => setPagination((p) => ({ ...p, current: 1 }));
 
-  /** 按需拉取并缓存指定英雄的国服前 100 明细。 */
-  const loadHeroDetail = useCallback(
-    async (record: API.HeroPower, force = false) => {
-      const currentReqId = ++detailRequestIdRef.current;
-      const cacheKey = `${areaId}-${record.hero_id}`;
-
-      if (!force && detailCacheRef.current[cacheKey]) {
-        setDetailList(detailCacheRef.current[cacheKey]);
-        setDetailError(null);
-        setDetailLoading(false);
-        return;
-      }
-
-      setDetailLoading(true);
-      setDetailError(null);
-      setDetailList([]);
-
-      try {
-        const res = await queryHeroPowerDetail({
-          area_id: areaId,
-          hero_id: record.hero_id,
+  const loadHeroDetail = async (record: API.HeroPower, force = false) => {
+    const reqId = ++detailReqIdRef.current;
+    const key = `${areaId}-${record.hero_id}`;
+    if (!force && detailCacheRef.current[key]) {
+      setDetail({
+        list: detailCacheRef.current[key],
+        loading: false,
+        error: null,
+      });
+      return;
+    }
+    setDetail({ list: [], loading: true, error: null });
+    try {
+      const res = await queryHeroPowerDetail(areaId, record.hero_id);
+      if (reqId !== detailReqIdRef.current) return;
+      const list = Array.isArray(res?.data?.list) ? res.data.list : [];
+      detailCacheRef.current[key] = list;
+      setDetail({ list, loading: false, error: null });
+    } catch {
+      if (reqId === detailReqIdRef.current) {
+        setDetail({
+          list: [],
+          loading: false,
+          error:
+            '暂未获取到该英雄的国服前 100 明细数据，请确认服务端仓库已同步生成对应静态 JSON。',
         });
-        if (currentReqId !== detailRequestIdRef.current) return;
-
-        const list = Array.isArray(res?.data?.list) ? res.data.list : [];
-        detailCacheRef.current[cacheKey] = list;
-        setDetailList(list);
-      } catch {
-        if (currentReqId !== detailRequestIdRef.current) return;
-
-        setDetailError(
-          '暂未获取到该英雄的国服前 100 明细数据，请确认服务端仓库已同步生成对应静态 JSON。',
-        );
-      } finally {
-        if (currentReqId === detailRequestIdRef.current) {
-          setDetailLoading(false);
-        }
       }
-    },
-    [areaId],
-  );
+    }
+  };
 
-  const handleOpenDetail = useCallback(
-    (record: API.HeroPower) => {
-      setActiveHero(record);
-      loadHeroDetail(record);
-    },
-    [loadHeroDetail],
-  );
-
-  const handleCloseDetail = useCallback(() => {
-    detailRequestIdRef.current += 1;
+  const closeDetail = () => {
+    detailReqIdRef.current += 1;
     setActiveHero(null);
-    setDetailList([]);
-    setDetailError(null);
-    setDetailLoading(false);
-  }, []);
+    setDetail(EMPTY_DETAIL);
+  };
 
-  const handleReload = useCallback(() => {
-    detailCacheRef.current = {};
-    reload();
-  }, [reload]);
-
-  /** 建立 ename → Hero 索引,便于补全职业与称号信息。 */
-  const heroMap = useMemo(() => {
-    const map = new Map<number, API.Hero>();
-    heros.forEach((hero) => map.set(hero.ename, hero));
-    return map;
-  }, [heros]);
-
-  /** 按职业与搜索词过滤,默认按国十门槛降序(其次按国一降序)。 */
+  const heroMap = useMemo(
+    () => new Map(heros.map((h) => [h.ename, h])),
+    [heros],
+  );
   const filteredData = useMemo(() => {
-    const trimmed = keyword.trim().toLowerCase();
-    return [...heroPowers]
+    const kw = keyword.trim().toLowerCase();
+    return heroPowers
       .filter((item) => {
-        const heroInfo = heroMap.get(item.hero_id);
-        if (heroType !== 0 && heroInfo?.hero_type !== heroType) {
-          return false;
-        }
-        if (trimmed) {
-          const nameMatch = item.hero_name.toLowerCase().includes(trimmed);
-          const titleMatch = heroInfo?.title?.toLowerCase().includes(trimmed);
-          if (!nameMatch && !titleMatch) {
-            return false;
-          }
-        }
-        return true;
+        const info = heroMap.get(item.hero_id);
+        return (
+          (heroType === 0 || info?.hero_type === heroType) &&
+          (!kw ||
+            item.hero_name.toLowerCase().includes(kw) ||
+            Boolean(info?.title?.toLowerCase().includes(kw)))
+        );
       })
       .sort(
         (a, b) => b.top10_score - a.top10_score || b.top1_score - a.top1_score,
@@ -178,7 +182,7 @@ const HeroPowerPage: FC = () => {
   }, [heroPowers, heroMap, heroType, keyword]);
 
   const currentAreaLabel =
-    heroPowerAreas.find((item) => item.key === areaId)?.label || '';
+    heroPowerAreas.find((a) => a.key === areaId)?.label || '';
 
   const columns: TableProps<API.HeroPower>['columns'] = [
     {
@@ -186,143 +190,84 @@ const HeroPowerPage: FC = () => {
       key: 'rank',
       width: 72,
       align: 'center',
-      render: (_, __, index) =>
-        renderRankBadge(
-          (pagination.current - 1) * pagination.pageSize + index + 1,
-        ),
+      render: (_, __, idx) =>
+        renderRank((pagination.current - 1) * pagination.pageSize + idx + 1),
     },
     {
       title: '英雄',
       dataIndex: 'hero_name',
       key: 'hero_name',
       width: 210,
-      render: (_, record) => {
-        const heroInfo = heroMap.get(record.hero_id);
-        const typeLabel = heroInfo
-          ? heroTypeLabelMap.get(heroInfo.hero_type)
-          : '';
+      render: (_, r) => {
+        const typeLabel = heroTypeMap.get(
+          heroMap.get(r.hero_id)?.hero_type ?? -1,
+        );
         return (
           <div
             className={styles.heroCell}
-            onClick={() => history.push(`/herodetail/${record.hero_id}`)}
+            onClick={() => history.push(`/herodetail/${r.hero_id}`)}
           >
             <img
-              src={getHeroAvatarUrl(record.hero_id)}
-              alt={record.hero_name}
+              src={heroAvatar(r.hero_id)}
+              alt={r.hero_name}
               className={styles.heroAvatar}
             />
             <div>
-              <div className={styles.heroName}>{record.hero_name}</div>
-              {typeLabel ? (
+              <div className={styles.heroName}>{r.hero_name}</div>
+              {typeLabel && (
                 <Text type="secondary" className={styles.heroSub}>
                   {typeLabel}
                 </Text>
-              ) : null}
+              )}
             </div>
           </div>
         );
       },
     },
-    {
-      title: '国十门槛（国服最强）',
-      dataIndex: 'top10_score',
-      key: 'top10_score',
-      width: 210,
-      defaultSortOrder: 'descend',
-      sorter: (a, b) => a.top10_score - b.top10_score,
-      render: (val: number) => (
-        <span className={styles.scorePrimary}>{formatScore(val)}</span>
-      ),
-    },
-    {
-      title: '国一最高分',
-      dataIndex: 'top1_score',
-      key: 'top1_score',
-      width: 140,
-      sorter: (a, b) => a.top1_score - b.top1_score,
-      render: (val: number) => (
-        <span className={styles.scoreGold}>{formatScore(val)}</span>
-      ),
-    },
-    {
-      title: '国百门槛',
-      dataIndex: 'top100_score',
-      key: 'top100_score',
-      width: 130,
-      sorter: (a, b) => a.top100_score - b.top100_score,
-      render: (val: number) => <span>{formatScore(val)}</span>,
-    },
+    scoreCol(
+      '国十门槛（国服最强）',
+      'top10_score',
+      210,
+      styles.scorePrimary,
+      'descend',
+    ),
+    scoreCol('国一最高分', 'top1_score', 140, styles.scoreGold),
+    scoreCol('国百门槛', 'top100_score', 130),
     {
       title: '当前国一玩家',
       key: 'top1_player',
-      render: (_, record) => {
-        const player = record.top1_player;
-        if (!player) return <Text type="secondary">-</Text>;
-        return (
+      render: (_, { top1_player: p }) =>
+        p ? (
           <Space size={8}>
-            <Avatar src={player.roleIcon} size={28} />
-            <span className={styles.playerName}>{player.roleName}</span>
-            {player.roleJobName ? (
+            <Avatar src={p.roleIcon} size={28} />
+            <span className={styles.playerName}>{p.roleName}</span>
+            {p.roleJobName && (
               <Tag color="gold" style={{ marginInlineEnd: 0 }}>
-                {player.roleJobName}
+                {p.roleJobName}
               </Tag>
-            ) : null}
+            )}
           </Space>
-        );
-      },
+        ) : (
+          <Text type="secondary">-</Text>
+        ),
     },
     {
       title: '国服前100',
       key: 'action',
       width: 110,
       align: 'center',
-      render: (_, record) => (
+      render: (_, r) => (
         <Button
           type="link"
           size="small"
-          disabled={record.top1_score <= 0}
-          onClick={() => handleOpenDetail(record)}
+          disabled={r.top1_score <= 0}
+          onClick={() => {
+            setActiveHero(r);
+            loadHeroDetail(r);
+          }}
         >
           查看前100
         </Button>
-      ),
-    },
-  ];
-
-  const playerColumns: TableProps<API.HeroPowerPlayer>['columns'] = [
-    {
-      title: '名次',
-      dataIndex: 'rankNo',
-      key: 'rankNo',
-      width: 72,
-      align: 'center',
-      render: (rank: number | string) => renderRankBadge(rank),
-    },
-    {
-      title: '玩家',
-      key: 'player',
-      render: (_, player) => (
-        <Space size={10}>
-          <Avatar src={player.roleIcon} size={32} />
-          <div>
-            <div className={styles.playerName}>{player.roleName}</div>
-            {player.roleJobName ? (
-              <Text type="secondary" className={styles.heroSub}>
-                {player.roleJobName}
-              </Text>
-            ) : null}
-          </div>
-        </Space>
-      ),
-    },
-    {
-      title: '荣耀战力',
-      dataIndex: 'rankValue',
-      key: 'rankValue',
-      width: 110,
-      align: 'right',
-      render: (val: number | string) => (
-        <span className={styles.scorePrimary}>{formatScore(val)}</span>
       ),
     },
   ];
@@ -335,14 +280,14 @@ const HeroPowerPage: FC = () => {
             <Radio.Group
               value={areaId}
               onChange={(e) => {
-                handleCloseDetail();
-                setAreaId(e.target.value as API.HeroPowerAreaId);
-                setPagination((prev) => ({ ...prev, current: 1 }));
+                closeDetail();
+                setAreaId(e.target.value);
+                resetPage();
               }}
             >
-              {heroPowerAreas.map((item) => (
-                <Radio value={item.key} key={item.key}>
-                  {item.label}
+              {heroPowerAreas.map((a) => (
+                <Radio value={a.key} key={a.key}>
+                  {a.label}
                 </Radio>
               ))}
             </Radio.Group>
@@ -352,34 +297,34 @@ const HeroPowerPage: FC = () => {
               value={keyword}
               onChange={(e) => {
                 setKeyword(e.target.value);
-                setPagination((prev) => ({ ...prev, current: 1 }));
+                resetPage();
               }}
               style={{ width: 220 }}
             />
           </Space>
           <Space size={12} className={styles.metaInfo}>
-            {updateTime ? (
-              <Text type="secondary">
-                数据更新：{formatUpdateTime(updateTime)}
-              </Text>
-            ) : null}
+            {updateTime && (
+              <Text type="secondary">数据更新：{formatTime(updateTime)}</Text>
+            )}
             <Button
               size="small"
               icon={<ReloadOutlined />}
               loading={loading}
-              onClick={handleReload}
+              onClick={() => {
+                detailCacheRef.current = {};
+                reload();
+              }}
             >
               刷新
             </Button>
           </Space>
         </div>
-
         <div className={styles.typeFilter}>
           <Radio.Group
             value={heroType}
             onChange={(e) => {
               setHeroType(e.target.value);
-              setPagination((prev) => ({ ...prev, current: 1 }));
+              resetPage();
             }}
           >
             {heroTypes.map(({ key, value }) => (
@@ -391,7 +336,7 @@ const HeroPowerPage: FC = () => {
         </div>
       </Card>
 
-      {error ? (
+      {error && (
         <Alert
           type="warning"
           showIcon
@@ -404,7 +349,7 @@ const HeroPowerPage: FC = () => {
           }
           className={styles.errorAlert}
         />
-      ) : null}
+      )}
 
       <Card bodyStyle={{ padding: 0 }}>
         <Table
@@ -415,11 +360,10 @@ const HeroPowerPage: FC = () => {
           rowKey="hero_id"
           scroll={{ x: 960 }}
           pagination={{
-            current: pagination.current,
-            pageSize: pagination.pageSize,
+            ...pagination,
             showSizeChanger: true,
             pageSizeOptions: [20, 50, 100, 200],
-            showTotal: (total) => `共 ${total} 位英雄`,
+            showTotal: (t) => `共 ${t} 位英雄`,
             onChange: (current, pageSize) =>
               setPagination({ current, pageSize }),
           }}
@@ -436,13 +380,13 @@ const HeroPowerPage: FC = () => {
 
       <Drawer
         open={Boolean(activeHero)}
-        onClose={handleCloseDetail}
+        onClose={closeDetail}
         width={520}
         title={
-          activeHero ? (
+          activeHero && (
             <Space size={10}>
               <img
-                src={getHeroAvatarUrl(activeHero.hero_id)}
+                src={heroAvatar(activeHero.hero_id)}
                 alt={activeHero.hero_name}
                 className={styles.drawerAvatar}
               />
@@ -450,10 +394,10 @@ const HeroPowerPage: FC = () => {
                 {activeHero.hero_name} · 国服前100（{currentAreaLabel}）
               </span>
             </Space>
-          ) : null
+          )
         }
         extra={
-          activeHero ? (
+          activeHero && (
             <Button
               type="link"
               size="small"
@@ -461,41 +405,43 @@ const HeroPowerPage: FC = () => {
             >
               英雄详情
             </Button>
-          ) : null
+          )
         }
       >
-        {activeHero ? (
+        {activeHero && (
           <>
             <div className={styles.drawerSummary}>
-              <div className={styles.summaryItem}>
-                <Text type="secondary">
-                  <CrownOutlined /> 国一最高
-                </Text>
-                <div className={styles.scoreGold}>
-                  {formatScore(activeHero.top1_score)}
+              {[
+                [
+                  <>
+                    <CrownOutlined /> 国一最高
+                  </>,
+                  activeHero.top1_score,
+                  styles.scoreGold,
+                ],
+                [
+                  <>
+                    <TrophyOutlined /> 国十门槛
+                  </>,
+                  activeHero.top10_score,
+                  styles.scorePrimary,
+                ],
+                ['国百门槛', activeHero.top100_score, styles.summaryScore],
+              ].map(([label, score, cls], idx) => (
+                <div className={styles.summaryItem} key={idx}>
+                  <Text type="secondary">{label}</Text>
+                  <div className={cls as string}>
+                    {formatScore(score as number)}
+                  </div>
                 </div>
-              </div>
-              <div className={styles.summaryItem}>
-                <Text type="secondary">
-                  <TrophyOutlined /> 国十门槛
-                </Text>
-                <div className={styles.scorePrimary}>
-                  {formatScore(activeHero.top10_score)}
-                </div>
-              </div>
-              <div className={styles.summaryItem}>
-                <Text type="secondary">国百门槛</Text>
-                <div className={styles.summaryScore}>
-                  {formatScore(activeHero.top100_score)}
-                </div>
-              </div>
+              ))}
             </div>
-            {detailError ? (
+            {detail.error && (
               <Alert
                 type="warning"
                 showIcon
                 message="国服前 100 明细加载失败"
-                description={detailError}
+                description={detail.error}
                 action={
                   <Button
                     size="small"
@@ -506,23 +452,25 @@ const HeroPowerPage: FC = () => {
                 }
                 className={styles.errorAlert}
               />
-            ) : null}
+            )}
             <Table
               key={`${areaId}-${activeHero.hero_id}`}
               size="small"
-              loading={detailLoading}
+              loading={detail.loading}
               columns={playerColumns}
-              dataSource={detailList}
-              rowKey={(item, index) => `${item.rankNo || index}-${item.roleId ?? ''}`}
+              dataSource={detail.list}
+              rowKey={(item, idx) =>
+                `${item.rankNo || idx}-${item.roleId ?? ''}`
+              }
               pagination={{
                 defaultPageSize: 20,
                 showSizeChanger: true,
                 pageSizeOptions: [20, 50, 100],
-                showTotal: (total) => `共 ${total} 名`,
+                showTotal: (t) => `共 ${t} 名`,
               }}
             />
           </>
-        ) : null}
+        )}
       </Drawer>
     </PageContainer>
   );

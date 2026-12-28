@@ -1,11 +1,3 @@
-@designWidth: 750;
-.px2vw(@property, @pxValue) {
-  @{property}: calc(@pxValue * 100vw / @designWidth);
-}
-.title {
-  background: rgb(242, 121, 184);
-}
-
 .main {
   overflow: hidden;
   clear: both;
@@ -14,6 +6,7 @@
 .summoneritem {
   text-align: center;
   color: #363636;
+
   img {
     display: block;
     margin: 0 auto 7px;
@@ -24,39 +17,30 @@
     box-sizing: border-box;
     cursor: pointer;
   }
-}
 
-.summoneritem-active {
-  color: #00a383;
-  text-align: center;
-  img {
-    display: block;
-    margin: 0 auto 7px;
-    width: 85px;
-    height: 85px;
-    border: 3px solid #00a383;
-    border-radius: 50%;
-    box-sizing: border-box;
-    cursor: pointer;
+  &.active {
+    color: #00a383;
+
+    img {
+      border-color: #00a383;
+    }
   }
 }
 
-.summoner_left {
+.summonerLeft {
   float: left;
   width: 43%;
-  padding: 30px 20px 0px 16px;
-  margin-right: 0;
+  padding: 30px 20px 0 16px;
   border-right: 1px solid #f0f0f0;
 }
 
-.summoner_right {
+.summonerRight {
   float: left;
   width: 50%;
-  padding-top: 30px;
-  padding-left: 40px;
+  padding: 30px 0 0 40px;
 }
 
-.summoner_desc {
+.summonerDesc {
   padding: 20px 0;
   line-height: 18px;
   color: #333;
@@ -68,26 +52,22 @@
     display: flex;
     flex-direction: column-reverse;
   }
-  .summoner_left {
+
+  .summonerLeft {
     width: 100%;
   }
-  .summoner_right {
+
+  .summonerRight {
     width: 100%;
     padding: 2vw;
+
     img {
       width: 96vw;
     }
   }
-  .summoneritem {
-    img {
-      .px2vw(width, 85);
-      .px2vw(height, 85);
-    }
-  }
-  .summoneritem-active {
-    img {
-      .px2vw(width, 85);
-      .px2vw(height, 85);
-    }
+
+  .summoneritem img {
+    width: calc(85 * 100vw / 750);
+    height: calc(85 * 100vw / 750);
   }
 }

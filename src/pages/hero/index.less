@@ -1,38 +1,38 @@
-.title {
-  background: rgb(131, 242, 121);
-}
 .card {
   margin-bottom: 20px;
 }
+
 .heroitem {
   text-align: center;
   color: #363636;
+
   img {
     width: 83px;
     height: 83px;
     border: 2px solid #258df2;
-    border-radius: 0 10px 0 10px;
+    border-radius: 0 10px;
     cursor: pointer;
   }
 }
 
 .normal {
-  background: url('https://ossweb-img.qq.com/upload/webplat/info/yxzj/20240207/64091432426580.jpg');
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-position: center center;
+  background: url('https://ossweb-img.qq.com/upload/webplat/info/yxzj/20240207/64091432426580.jpg')
+    center / cover no-repeat;
   padding-top: 500px;
 }
+
 .info {
   padding: 8px 20px 0;
   margin-bottom: 20px;
+
   .freehero {
     overflow: hidden;
     width: 100%;
-    border-radius: 5px;
     height: 115px;
     padding: 0 15px;
+    border-radius: 5px;
     background-color: #123564;
+
     p {
       color: #a6afbc;
       margin: 5px;
@@ -44,6 +44,46 @@
   display: flex;
   flex-wrap: nowrap;
   width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto hidden;
+}
+
+.freeheroItem {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 69px;
+  height: 69px;
+  margin: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+  transition: 0.4s ease-in-out;
+
+  img {
+    position: absolute;
+    inset: 0 auto auto 0;
+    height: 69px;
+    border-radius: 5px;
+  }
+
+  .small {
+    width: 69px;
+    opacity: 1;
+  }
+
+  .large {
+    width: 224px;
+    opacity: 0;
+  }
+
+  &.active {
+    width: 224px;
+
+    .small {
+      opacity: 0;
+    }
+
+    .large {
+      opacity: 1;
+    }
+  }
 }
