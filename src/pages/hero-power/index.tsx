@@ -46,26 +46,24 @@ const formatUpdateTime = (raw?: string) => {
 };
 
 /** 将战力分格式化为千分位文本;无有效分值时显示占位符。 */
-const formatScore = (score?: number) => {
-  if (!score || score <= 0) return '-';
-  return score.toLocaleString('zh-CN');
+const formatScore = (score?: number | string) => {
+  const num = Number(score);
+  if (!num || num <= 0) return '-';
+  return num.toLocaleString('zh-CN');
 };
 
 /** 排名徽章:前 3 名分别使用金/银/铜配色高亮。 */
-const renderRankBadge = (rank: number) => {
-  if (rank <= 3) {
+const renderRankBadge = (rank?: number | string) => {
+  const num = Number(rank) || 0;
+  if (num > 0 && num <= 3) {
     return (
-      <span className={`${styles.rankBadge} ${styles[`rankTop${rank}`]}`}>
-        {rank}
+      <span className={`${styles.rankBadge} ${styles[`rankTop${num}`]}`}>
+        {num}
       </span>
     );
   }
-  return <span className={styles.rankNormal}>{rank}</span>;
+  return <span className={styles.rankNormal}>{num || '-'}</span>;
 };
-
-/** 读取汇总记录中可能存在的旧版内联榜单,作为单英雄明细文件尚未生成时的兜底。 */
-const getLegacyRankList = (record?: API.HeroPower | null) =>
-  record?.top100_list || record?.top10_list || [];
 
 const heroTypeLabelMap = new Map(heroTypes.map((t) => [t.key, t.value]));
 
@@ -86,7 +84,7 @@ const HeroPowerPage: FC = () => {
   const detailCacheRef = useRef<Record<string, API.HeroPowerPlayer[]>>({});
   const detailRequestIdRef = useRef(0);
 
-  /** 按需拉取并缓存指定英雄的国服前 100 明细,若静态明细尚未生成则回退旧版内联数据。 */
+  /** 按需拉取并缓存指定英雄的国服前 100 明细。 */
   const loadHeroDetail = useCallback(
     async (record: API.HeroPower, force = false) => {
       const currentReqId = ++detailRequestIdRef.current;
@@ -110,20 +108,15 @@ const HeroPowerPage: FC = () => {
         });
         if (currentReqId !== detailRequestIdRef.current) return;
 
-        const list = Array.isArray(res?.data) ? res.data : [];
+        const list = Array.isArray(res?.data?.list) ? res.data.list : [];
         detailCacheRef.current[cacheKey] = list;
         setDetailList(list);
       } catch {
         if (currentReqId !== detailRequestIdRef.current) return;
 
-        const fallback = getLegacyRankList(record);
-        if (fallback.length) {
-          setDetailList(fallback);
-        } else {
-          setDetailError(
-            '暂未获取到该英雄的国服前 100 明细数据，请确认服务端仓库已同步生成对应静态 JSON。',
-          );
-        }
+        setDetailError(
+          '暂未获取到该英雄的国服前 100 明细数据，请确认服务端仓库已同步生成对应静态 JSON。',
+        );
       } finally {
         if (currentReqId === detailRequestIdRef.current) {
           setDetailLoading(false);
@@ -263,15 +256,15 @@ const HeroPowerPage: FC = () => {
       title: '当前国一玩家',
       key: 'top1_player',
       render: (_, record) => {
-        const player = record.top1_player || getLegacyRankList(record)[0];
+        const player = record.top1_player;
         if (!player) return <Text type="secondary">-</Text>;
         return (
           <Space size={8}>
-            <Avatar src={player.role_icon} size={28} />
-            <span className={styles.playerName}>{player.role_name}</span>
-            {player.role_job_name ? (
+            <Avatar src={player.roleIcon} size={28} />
+            <span className={styles.playerName}>{player.roleName}</span>
+            {player.roleJobName ? (
               <Tag color="gold" style={{ marginInlineEnd: 0 }}>
-                {player.role_job_name}
+                {player.roleJobName}
               </Tag>
             ) : null}
           </Space>
@@ -287,7 +280,7 @@ const HeroPowerPage: FC = () => {
         <Button
           type="link"
           size="small"
-          disabled={record.top1_score <= 0 && !getLegacyRankList(record).length}
+          disabled={record.top1_score <= 0}
           onClick={() => handleOpenDetail(record)}
         >
           查看前100
@@ -299,23 +292,23 @@ const HeroPowerPage: FC = () => {
   const playerColumns: TableProps<API.HeroPowerPlayer>['columns'] = [
     {
       title: '名次',
-      dataIndex: 'rank_no',
-      key: 'rank_no',
+      dataIndex: 'rankNo',
+      key: 'rankNo',
       width: 72,
       align: 'center',
-      render: (rank: number) => renderRankBadge(rank),
+      render: (rank: number | string) => renderRankBadge(rank),
     },
     {
       title: '玩家',
       key: 'player',
       render: (_, player) => (
         <Space size={10}>
-          <Avatar src={player.role_icon} size={32} />
+          <Avatar src={player.roleIcon} size={32} />
           <div>
-            <div className={styles.playerName}>{player.role_name}</div>
-            {player.role_job_name ? (
+            <div className={styles.playerName}>{player.roleName}</div>
+            {player.roleJobName ? (
               <Text type="secondary" className={styles.heroSub}>
-                {player.role_job_name}
+                {player.roleJobName}
               </Text>
             ) : null}
           </div>
@@ -324,11 +317,11 @@ const HeroPowerPage: FC = () => {
     },
     {
       title: '荣耀战力',
-      dataIndex: 'rank_value',
-      key: 'rank_value',
+      dataIndex: 'rankValue',
+      key: 'rankValue',
       width: 110,
       align: 'right',
-      render: (val: number) => (
+      render: (val: number | string) => (
         <span className={styles.scorePrimary}>{formatScore(val)}</span>
       ),
     },
@@ -520,7 +513,7 @@ const HeroPowerPage: FC = () => {
               loading={detailLoading}
               columns={playerColumns}
               dataSource={detailList}
-              rowKey={(item) => `${item.rank_no}-${item.role_id}`}
+              rowKey={(item, index) => `${item.rankNo || index}-${item.roleId ?? ''}`}
               pagination={{
                 defaultPageSize: 20,
                 showSizeChanger: true,

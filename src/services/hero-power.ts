@@ -18,7 +18,7 @@ export interface HeroPowerDetailResponse {
   top100_score?: number;
   top1_player?: API.HeroPowerPlayer;
   update_time?: string;
-  data: API.HeroPowerPlayer[];
+  data: API.HeroPowerRankData;
 }
 
 /**
@@ -45,7 +45,7 @@ export async function queryHeroPower(
  * 按需拉取指定大区、指定英雄的国服前 100 玩家明细静态 JSON。
  * @param params - 查询条件;`area_id` 为大区编号(1~4),`hero_id` 为英雄编号。
  * @param options - 透传给底层 request 的额外配置,可选。
- * @returns 响应体,`data` 为该英雄的国服前 100 名玩家数组。
+ * @returns 响应体,`data` 为 `/honor/ranklist` 原始 `data` 对象(榜单数组位于 `data.list`)。
  */
 export async function queryHeroPowerDetail(
   params: { area_id: API.HeroPowerAreaId; hero_id: number },

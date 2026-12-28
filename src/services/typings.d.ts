@@ -146,28 +146,39 @@ declare namespace API {
   }
   /** 王者营地四大区服编号:1=QQ安卓、2=QQ iOS、3=微信安卓、4=微信 iOS。 */
   type HeroPowerAreaId = '1' | '2' | '3' | '4';
-  /** 国服榜单中的单名上榜玩家信息(由王者营地荣耀榜同步并归一化)。 */
+  /** 国服榜单中的单名上榜玩家信息(透传王者营地 `/honor/ranklist` 原始字段)。 */
   interface HeroPowerPlayer {
     /** 榜单名次(1 表示国一)。 */
-    rank_no: number;
+    rankNo: number | string;
     /** 玩家角色编号。 */
-    role_id: string;
+    roleId: string | number;
     /** 玩家游戏昵称。 */
-    role_name: string;
+    roleName: string;
     /** 玩家头像地址。 */
-    role_icon: string;
+    roleIcon: string;
     /** 玩家当前段位名称,如"传奇王者"、"荣耀王者"。 */
-    role_job_name: string;
+    roleJobName: string;
     /** 荣耀战力分数。 */
-    rank_value: number;
+    rankValue: number | string;
     /** 排名变动(正数上升、负数下降、0 不变),可选。 */
-    rank_change?: number;
+    rankChange?: number | string;
     /** 战力分变动,可选。 */
-    rank_val_change?: number;
+    rankValChange?: number | string;
     /** 所在区服编号,可选。 */
-    server_id?: number;
+    serverId?: number | string;
     /** 是否隐藏资料,可选。 */
-    is_hide?: boolean;
+    isHide?: boolean | number;
+    /** 保留 `/honor/ranklist` 返回的其他所有原始字段。 */
+    [key: string]: unknown;
+  }
+  /** 王者营地 `/honor/ranklist` 接口返回的原始 `data` 对象。 */
+  interface HeroPowerRankData {
+    /** 榜单玩家列表。 */
+    list: HeroPowerPlayer[];
+    /** 榜单更新时间(Unix 秒级时间戳或格式化时间),可选。 */
+    updateTime?: string | number;
+    /** 保留 `/honor/ranklist` 接口 `data` 中的其他所有原始字段。 */
+    [key: string]: unknown;
   }
   /** 单个英雄在指定大区的国服战力汇总(前 100 明细按需从 `hero-power/{area_id}/{hero_id}.json` 拉取)。 */
   interface HeroPower {
@@ -183,10 +194,6 @@ declare namespace API {
     top100_score: number;
     /** 国一玩家信息,可选。 */
     top1_player?: HeroPowerPlayer;
-    /** 兼容内联静态数据的国服前 100 名玩家明细列表,可选。 */
-    top100_list?: HeroPowerPlayer[];
-    /** 兼容旧版静态数据的国服前 10 名玩家明细列表,可选。 */
-    top10_list?: HeroPowerPlayer[];
     /** 该英雄榜单更新时间(Unix 秒级时间戳字符串或格式化时间),可选。 */
     update_time?: string;
   }
